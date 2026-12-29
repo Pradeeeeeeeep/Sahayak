@@ -8,6 +8,7 @@ from .fares import estimate
 from .rides import reply
 from .speech import transcribe
 from .tracking import Tracker
+from .places import Places
 
 
 def call(token, method, **fields):
@@ -87,6 +88,14 @@ def keyboard(ride):
 
 
 def run(token, key=""):
+    places = Places()
+    try:
+        poll(token, key, places)
+    finally:
+        places.db.close()
+
+
+def poll(token, key, places):
     tracker = Tracker(call, token)
     sessions = {}
     offset = 0
@@ -102,6 +111,7 @@ def run(token, key=""):
                     continue
                 cid = chat["id"]
                 command = message.get("text", "").strip().lower()
+                markup = {"remove_keyboard": True}
                 if cid in tracker.active:
                     event = tracker.active.get(cid)
                     if event and command in ("/cancel", "/start"):
@@ -109,6 +119,8 @@ def run(token, key=""):
                         answer = "Demo stopped. No ride was booked. Use /ride for another."
                     else:
                         answer = "Demo in progress. Send /cancel to stop."
+                elif (place_reply := places.process(cid, message, sessions)) is not None:
+                    answer = place_reply
                 elif command == "/track":
                     ride = sessions.get(cid)
                     if not ride or not ride.start or not ride.end:
@@ -121,8 +133,11 @@ def run(token, key=""):
                         continue
                 else:
                     answer = handle(token, key, sessions, cid, message)
+                if cid not in tracker.active:
+                    ride = sessions.get(cid)
+                    markup = places.keyboard(cid, ride, keyboard(ride))
                 call(token, "sendMessage", chat_id=chat["id"], text=answer,
-                     reply_markup=keyboard(sessions.get(chat["id"])),
+                     reply_markup=markup,
                      link_preview_options={"is_disabled": True})
         except HTTPError as error:
             error.close()

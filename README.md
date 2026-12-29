@@ -104,3 +104,15 @@ and a 90 second trip. The bot updates one live map and a countdown about
 every five seconds. Use /cancel to stop. Timings are simulated, not traffic
 predictions. Tracking is in memory. If the process exits unexpectedly,
 the live location expires automatically after its 240-second lifetime.
+
+## Saved places
+
+Send /places or tap ⭐ Saved places. Select Home, Friend, Work or Custom
+name and send a pin. Repeat the name to update it. Tap Back to leave
+without saving. Use Delete place and select a name to remove it.
+Choose a saved button as pickup or destination. From idle, selecting a
+saved place starts a ride with that pickup.
+
+Up to 20 named pins per private chat persist in .sahayak/places.sqlite3
+on the bot host, unencrypted and excluded from Git. Protect this directory.
+Deleting a saved place does not remove old Telegram messages or active rides.

@@ -54,3 +54,53 @@ Say “Book a cab from Dum Dum to Belgoria” or use /ride and speak each
 location separately. Check the names before answering Yes or No.
 The route parser uses English “from … to …” phrasing. Use /cancel to reset.
 # Sahayak
+
+## Pickup and destination pins
+
+Say or type “I want to book a ride” in a private Telegram chat. Tap
+**Share current location** for pickup. In the next message use Attach →
+Location to choose a destination pin, or send an address by text or voice.
+Check both points before confirming. A typed place name stays as text.
+Pins appear as Google Maps links in the chat. Opening a link shares that
+point with Google. The bot uses the initial pin only and does not track movement.
+
+## Distance estimate in Telegram (default)
+
+Leave UBER_SERVER_TOKEN blank. Send /ride and two pins, then tap /fare
+before confirming. Both coordinates go to the public OSRM demo service
+for a driving route. For light testing only. Use a dedicated router for production.
+A rough Kolkata-area bounding box filters out distant routes.
+
+The 2018 ordinary meter schedule charges ₹30 through 2 km and ₹3 per
+additional 200 m. The demo rounds partial blocks up. It excludes waiting,
+luggage, tolls and other extras. This historical baseline is not a live quote.
+Source: https://wbxpress.com/taxi-fares-2018/
+Routing: OSRM using © OpenStreetMap contributors https://www.openstreetmap.org/copyright
+
+## Optional Uber estimates inside Telegram
+
+Uber must approve your application for GET /v1.2/estimates/price.
+See https://developer.uber.com/docs/riders/references/api/v1.2/estimates-price-get
+for access requirements. Set UBER_SERVER_TOKEN in .env to the approved
+server token and restart. Use a private test bot since any private chat
+can use the configured account's quota.
+
+Send /ride, pickup pin, destination pin, then tap /fare before confirming.
+Only /fare sends coordinates to Uber. Tap it again for a fresh request.
+Prices are provider estimates, not guaranteed charges or availability.
+Yes ends the demo without booking. No external fare links or simulated
+prices are used. Text addresses require new pins via /ride.
+
+## Simulated Telegram tracking
+
+Restart the bot, send /ride and two pins in a private chat. Optionally
+check /fare. Tap /track **before Yes** to start the simulation. Yes still
+ends the original text demo. The tracking command sends both pins plus a
+fictional nearby driver point to the public OSRM demo router. No ride is
+booked. The app uses a straight-line animation if routing fails.
+
+The simulated pickup takes about 60 seconds, followed by a 5 second pause
+and a 90 second trip. The bot updates one live map and a countdown about
+every five seconds. Use /cancel to stop. Timings are simulated, not traffic
+predictions. Tracking is in memory. If the process exits unexpectedly,
+the live location expires automatically after its 240-second lifetime.

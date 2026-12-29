@@ -1,10 +1,13 @@
 import json
+import os
 import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from .fares import estimate
 from .rides import reply
 from .speech import transcribe
+from .tracking import Tracker
 
 
 def call(token, method, **fields):
@@ -24,6 +27,20 @@ MAX_BYTES = 5_000_000
 
 
 def handle(token, key, sessions, chat_id, message):
+    location = message.get("location") or message.get("venue", {}).get("location")
+    if location:
+        lat, lon = location["latitude"], location["longitude"]
+        pin = f"https://maps.google.com/?q={lat},{lon}"
+        answer = reply(sessions, chat_id, pin, (lat, lon))
+        ride = sessions.get(chat_id)
+        if ride and ride.start and ride.end:
+            provider = ("Uber for an estimate" if os.getenv("UBER_SERVER_TOKEN")
+                        else "OSRM for a Kolkata taxi estimate (2018 rates)")
+            answer += f"\nBefore confirming, send /fare to share both pins with {provider}."
+            answer += "\nTap /track to send both pins to OSRM and start a simulated ride instead. No booking."
+        return answer
+    if message.get("text") == "/fare":
+        return estimate(sessions.get(chat_id))
     voice = message.get("voice")
     if not voice:
         answer = reply(sessions, chat_id, message.get("text"))
@@ -57,7 +74,20 @@ def handle(token, key, sessions, chat_id, message):
     return f"I heard: {text}\n{answer}"
 
 
+def keyboard(ride):
+    if ride and not ride.pickup:
+        return {
+            "keyboard": [[{"text": "📍 Share current location", "request_location": True}]],
+            "resize_keyboard": True,
+            "one_time_keyboard": True,
+        }
+    if ride and ride.start and ride.end:
+        return {"keyboard": [["/fare", "/track"], ["Yes", "No"]], "resize_keyboard": True}
+    return {"remove_keyboard": True}
+
+
 def run(token, key=""):
+    tracker = Tracker(call, token)
     sessions = {}
     offset = 0
     while True:
@@ -70,8 +100,30 @@ def run(token, key=""):
                 chat = message.get("chat", {})
                 if chat.get("type") != "private":
                     continue
-                answer = handle(token, key, sessions, chat["id"], message)
-                call(token, "sendMessage", chat_id=chat["id"], text=answer)
+                cid = chat["id"]
+                command = message.get("text", "").strip().lower()
+                if cid in tracker.active:
+                    event = tracker.active.get(cid)
+                    if event and command in ("/cancel", "/start"):
+                        event.set()
+                        answer = "Demo stopped. No ride was booked. Use /ride for another."
+                    else:
+                        answer = "Demo in progress. Send /cancel to stop."
+                elif command == "/track":
+                    ride = sessions.get(cid)
+                    if not ride or not ride.start or not ride.end:
+                        answer = "Use /ride and send two location pins before /track."
+                    else:
+                        call(token, "sendMessage", chat_id=cid,
+                             text="DEMO · Finding a simulated driver… /cancel to stop.",
+                             reply_markup={"remove_keyboard": True})
+                        tracker.start(cid, sessions.pop(cid))
+                        continue
+                else:
+                    answer = handle(token, key, sessions, cid, message)
+                call(token, "sendMessage", chat_id=chat["id"], text=answer,
+                     reply_markup=keyboard(sessions.get(chat["id"])),
+                     link_preview_options={"is_disabled": True})
         except HTTPError as error:
             error.close()
             if error.code in (401, 404, 409):

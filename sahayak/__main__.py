@@ -14,7 +14,7 @@ def load_env(path):
     for line in path.read_text(encoding="utf-8").splitlines():
         name, sep, value = line.partition("=")
         name = name.strip()
-        if sep and name in {"TELEGRAM_BOT_TOKEN", "GROQ_API_KEY"}:
+        if sep and name in {"TELEGRAM_BOT_TOKEN", "GROQ_API_KEY", "UBER_SERVER_TOKEN"}:
             os.environ.setdefault(name, value.strip().strip("\"'"))
 
 
